@@ -1,15 +1,20 @@
+import threading
+import queue
 from typing import List, Dict
 from configs import INFERENCE_MODEL
 from llm import ollama_chat
+from dispatch import dispatch
 
-class Reasoner:
-    def __init__(self, model=INFERENCE_MODEL):
+class ReasonerAgent(threading.Thread):
+    def __init__(self, queue=queue.Queue, model=INFERENCE_MODEL):
         """
         Initialize the Reasoner with the model to use for generating answers.
         
         :param model: The model to use for generating responses.
         """
+        super().__init__()
         self.model = model
+        self.queue = queue
     
     def reason(self, query: str, passages: List[Dict]) -> Dict:
         """
@@ -28,3 +33,22 @@ class Reasoner:
         answer = ollama_chat(self.model, [{"role": "user", "content": prompt}])
         sources = [f"Document {p['source']}" for p in passages]
         return {"answer": answer.strip(), "sources": sources}
+
+    def run(self):
+        while True:
+            message = self.queue.get()
+            print(f"[Reasoner] Received message: {message}")
+            if message["type"] == "terminate":
+                break
+
+            if message["to"] == "reasoner":
+                print(f"[Reasoner] Received documents:\n{message['content'][:200]}...")
+                answer = self.reason(message["query"], message["content"])
+                response = {
+                    "from": "reasoner",
+                    "to": "user",
+                    "type": "response",
+                    "content": answer
+                }
+                dispatch(response)
+            self.queue.task_done()

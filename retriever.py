@@ -1,20 +1,25 @@
 import faiss
 import sqlite3
+import threading
+import queue
 import numpy as np
 from typing import List, Dict
 from sentence_transformers import SentenceTransformer
 from configs import DB_PATH
+from dispatch import dispatch
 
-class Retriever:
-    def __init__(self, faiss_index_path: str, model_name: str = "all-MiniLM-L6-v2"):
+class RetrieverAgent(threading.Thread):
+    def __init__(self, faiss_index_path: str, queue = queue.Queue, model_name: str = "all-MiniLM-L6-v2"):
         """
         Initialize the Retriever with a FAISS index and SentenceTransformer model.
         
         :param faiss_index_path: Path to the saved FAISS index file.
         :param model_name: The SentenceTransformer model to use for embeddings (default: 'all-MiniLM-L6-v2').
         """
+        super().__init__()
         self.model = SentenceTransformer(model_name)
         self.index = faiss.read_index(faiss_index_path)
+        self.queue = queue
 
     # TODO: Can be optimize to fetch in group
     def get_passage_from_index(self, index: int) -> str:
@@ -52,3 +57,25 @@ class Retriever:
                 "score": score,
             })
         return results
+    
+    def run(self):
+        while True:
+            message = self.queue.get()
+            print(f"[Retriever] Received message: {message}")
+            if message["type"] == "terminate":
+                break
+
+            if message["to"] == "retriever":
+                print(f"[Retriever] Received query: {message['content']}")
+                docs = self.retrieve(message["content"])
+                # Send retrieved docs to Reasoner
+                response = {
+                    "from": "retriever",
+                    "to": "reasoner",
+                    "type": "response",
+                    "query": message["content"],
+                    "content": docs,
+                }
+                dispatch(response)
+            self.queue.task_done()
+
