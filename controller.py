@@ -1,6 +1,6 @@
 from retriever import RetrieverAgent
 from reasoner import ReasonerAgent
-from configs import FAISS_INDEX_PATH, MODEL_NAME, INFERENCE_MODEL
+from configs import FAISS_INDEX_PATH
 from dispatch import dispatch, QUEUES
 
 def run(query: str) -> dict:
@@ -19,12 +19,13 @@ def run(query: str) -> dict:
     dispatch(user_query)
 
     while True:
-        response = QUEUES["user"].get()
-        print(f"[Controller] Received response: {response}")
-        if response["to"] == "user":
-            print(f"\n[User Received Answer]:\n{response['content']}")
+        message = QUEUES["user"].get()
+        # print(f"[Controller] Received message: {message}")
+        if message["to"] == "user":
+            print(f"\n[User Received Answer]:\n{message['content']}")
             break
         QUEUES["user"].task_done()
+    
     dispatch({"type": "terminate", "to": "retriever"})
     dispatch({"type": "terminate", "to": "reasoner"})
 
@@ -32,11 +33,11 @@ def run(query: str) -> dict:
     reasoner.join()
 
     print("\n✅ Multi-agent RAG system test complete!")
-    # TODO: FAISS Index
-    # TODO: DB and History
-    # TODO: Get input from user and loop
-    # TODO: Clean logging
 
+# TODO: Implement ack mechansim + Retry and Dead Letter Queue
+# TODO: Add message Ids and set for tracking them
 if __name__ == "__main__":
-    query = "What is the difference between single-step and multi-step agents?"
-    run(query)
+    # query = "What is the difference between single-step and multi-step agents?"
+    while True:
+        query = input("Please enter your query:\n")
+        run(query)

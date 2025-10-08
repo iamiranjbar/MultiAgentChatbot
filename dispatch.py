@@ -1,4 +1,3 @@
-# TODO: How to share queues between modules without circular dependency?
 import queue
 
 QUEUES = {

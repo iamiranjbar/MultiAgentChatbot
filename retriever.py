@@ -5,11 +5,11 @@ import queue
 import numpy as np
 from typing import List, Dict
 from sentence_transformers import SentenceTransformer
-from configs import DB_PATH
+from configs import DB_PATH, MODEL_NAME
 from dispatch import dispatch
 
 class RetrieverAgent(threading.Thread):
-    def __init__(self, faiss_index_path: str, queue = queue.Queue, model_name: str = "all-MiniLM-L6-v2"):
+    def __init__(self, faiss_index_path: str, queue = queue.Queue, model_name: str = MODEL_NAME):
         """
         Initialize the Retriever with a FAISS index and SentenceTransformer model.
         
@@ -61,12 +61,11 @@ class RetrieverAgent(threading.Thread):
     def run(self):
         while True:
             message = self.queue.get()
-            print(f"[Retriever] Received message: {message}")
-            if message["type"] == "terminate":
-                break
-
             if message["to"] == "retriever":
-                print(f"[Retriever] Received query: {message['content']}")
+                if message["type"] == "terminate":
+                    break
+
+                # print(f"[Retriever] Received query: {message['content']}")
                 docs = self.retrieve(message["content"])
                 # Send retrieved docs to Reasoner
                 response = {
@@ -78,4 +77,3 @@ class RetrieverAgent(threading.Thread):
                 }
                 dispatch(response)
             self.queue.task_done()
-

@@ -37,12 +37,13 @@ class ReasonerAgent(threading.Thread):
     def run(self):
         while True:
             message = self.queue.get()
-            print(f"[Reasoner] Received message: {message}")
-            if message["type"] == "terminate":
-                break
+            # print(f"[Reasoner] Received message: {message}")
 
             if message["to"] == "reasoner":
-                print(f"[Reasoner] Received documents:\n{message['content'][:200]}...")
+                if message["type"] == "terminate":
+                    break
+
+                # print(f"[Reasoner] Received documents:\n{message['content'][:200]}...")
                 answer = self.reason(message["query"], message["content"])
                 response = {
                     "from": "reasoner",
